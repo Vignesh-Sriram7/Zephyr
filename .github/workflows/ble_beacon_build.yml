@@ -39,9 +39,9 @@ jobs:
           west init -l Zephyr
           west update --narrow --fetch-opt=--depth=1
 
-      #- name: Fetch Espressif binary blobs
-      #  run: |
-         # west blobs fetch hal_espressif
+      - name: Fetch Espressif binary blobs
+        run: |
+          west blobs fetch hal_espressif
 
       - name: Export Zephyr CMake package
         run: |
