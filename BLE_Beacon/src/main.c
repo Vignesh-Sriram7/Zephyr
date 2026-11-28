@@ -298,9 +298,6 @@ static void connected(struct bt_conn *conn, uint8_t err)
 		// bt_conn_get_dst --> gets the destination adddress of the connection
 		bt_addr_le_to_str(bt_conn_get_dst(conn), connected_addr_str, sizeof(connected_addr_str));	// Convert the obtained address to readable string
 		printk("Connected to: %s\n Stopping Scan\n", connected_addr_str);
-		printk("[%lld] stopping scan in callback\n", k_uptime_get());
-		//int e = bt_le_scan_stop();
-		//printk("[%lld] scan_stop returned %d\n", k_uptime_get(), e);
 		k_work_submit(&stop_scan_work);
 		k_work_schedule(&rssi_work, K_MSEC(100));
 	}
