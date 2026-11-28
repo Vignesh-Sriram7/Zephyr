@@ -13,6 +13,7 @@
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/bluetooth/gatt.h>
 #include <zephyr/bluetooth/services/ias.h>
+#include <zephyr/sys/atomic.h>
 
 #define VND_MAX_LEN 20
 
@@ -25,6 +26,8 @@ static double k_gain;	// Kalman gain
 // Configuration parameters for Bluetooth LE advertising
 static struct bt_le_adv_param adv_param;
 
+// Heartbeat counter for the watchdog
+static atomic_t bt_heartbeat = ATOMIC_INIT(0);
 // Current connection variable
 struct bt_conn *current_con;
 bool is_connected;
@@ -249,7 +252,7 @@ static void device_found(const bt_addr_le_t *addr, int8_t rssi, uint8_t type,
 void connected_rssi_poller(struct k_work *work)
 {	
 	// Feed the watchdog to prove that the bluetooth stack is alive. If not or thread is stuck device will restart
-	wdt_feed(wdt, wdt_channel_id);
+	//wdt_feed(wdt, wdt_channel_id);
     if (!is_connected || !current_con) return;
 
     uint16_t handle;
@@ -259,6 +262,7 @@ void connected_rssi_poller(struct k_work *work)
         read_conn_rssi(handle, &rssi);
 
         if (rssi != 0) {
+			atomic_inc(&bt_heartbeat);
 			double k_rssi = kalman_filter(rssi);
             double distance = calculate_distance(k_rssi);
             printk("[CONNECTED] RSSI: %d | Distance: %.2f m\n", rssi, distance);
@@ -448,11 +452,19 @@ int main(void)
 		return 0;
 	}
 
-
+	atomic_val_t last_heartbeat = atomic_get(&bt_heartbeat);
 	while (1) {
+		atomic_val_t current_heartbeat = atomic_get(&bt_heartbeat);
 		// Feed the watchdog during idle/scanning periods
-		wdt_feed(wdt, wdt_channel_id); // Keeps it alive while waiting for connection
+		if (!is_connected || current_heartbeat != last_heartbeat) {
+			wdt_feed(wdt, wdt_channel_id);
+			last_heartbeat = current_heartbeat;
+	
+	    } 
+		else {
+	        printk("Bluetooth heartbeat missing!\n");
+	    }
 		k_sleep(K_MSEC(2000));
 	}
-	return 0;
+		return 0;
 }
